@@ -1,0 +1,25 @@
+# Gradle и Kotlin: кэши и результаты сборки
+.gradle/
+build/
+.kotlin/
+
+# Путь к SDK, у каждого свой
+local.properties
+
+# IDE
+.idea/
+*.iml
+captures/
+.navigation/
+
+# Нативная сборка (на всякий случай)
+.cxx/
+.externalNativeBuild/
+
+# Ключи подписи и секреты
+*.jks
+*.keystore
+keystore.properties
+
+# macOS
+.DS_Store
