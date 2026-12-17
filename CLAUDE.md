@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Table app: a monorepo with a Node.js/TypeScript backend (`server/`) and a native Android client (`android/`). The user enters a table size, the app builds that table and fills it with random string data fetched from the server.
 
-The repo is currently at the scaffold stage: `server/src/index.ts` only exposes `GET /health`, and the Android app is the stock Compose template (`MainActivity` with a `Greeting`). Everything below under "Product requirements" is the target to build, not what exists today.
+The server is done: it creates tables with random data, serves them in pages, saves edited cells, and is covered by automated tests (see `server/README.md`). The Android app is still the stock Compose template (`MainActivity` with a `Greeting`); the Android requirements below are the target to build, not what exists today.
 
 ## Product requirements
 
@@ -32,12 +32,13 @@ Server: Node.js + TypeScript. Generates the random data and validates the limits
 ```bash
 cd server && yarn install
 yarn dev          # tsx watch src/index.ts, listens on PORT (default 3000), bound to 0.0.0.0
+yarn test         # node:test via tsx (test/*.test.ts), app on a random port
 yarn typecheck    # tsc --noEmit
 yarn build        # tsc -> dist/
 yarn start        # node dist/index.js
 ```
 
-No test runner or linter is configured yet. ESM project (`"type": "module"`, `module: NodeNext`), so relative imports in `src/` need the `.js` extension. `zod` is already a dependency — use it for request validation.
+No linter is configured yet. ESM project (`"type": "module"`, `module: NodeNext`), so relative imports in `src/` need the `.js` extension. `zod` is already a dependency — use it for request validation.
 
 ### Android (`android/`, Gradle wrapper, AGP 9.5 / Kotlin 2.2 / Compose BOM 2026.02, minSdk 28, compileSdk/targetSdk 37)
 
@@ -55,7 +56,14 @@ Dependencies are managed through the version catalog `android/gradle/libs.versio
 
 ## Architecture notes
 
-- **Client ↔ server wiring**: the two halves are only connected through an HTTP API, and its contract (endpoint, query/body params for rows & columns, response shape as an array of rows of strings, error format for limit violations) is not defined yet. When you define it, change server and Android Data layer together and keep the limits (6 / 1000) consistent on both sides.
+- **Client ↔ server contract**: the two halves are only connected through this HTTP API (JSON; full examples and error codes in [server/README.md](server/README.md)):
+  - `POST /api/tables` with `{ rowCount, columnCount }` → `201 { id, rowCount, columnCount }`. The server generates the random data and keeps it in memory.
+  - `GET /api/tables/:id/rows?offset=&limit=` → `{ offset, limit, total, rows: string[][] }` (`limit` default 50, max 100).
+  - `PATCH /api/tables/:id/cells` with `{ row, column, value }` (zero-based, `value` up to 4 chars) → `{ row, column, value }`.
+  - Errors: `{ "error": { "code", "message" } }` with HTTP 400 / 404 / 500; clients branch on `code`.
+  - Cell colour is client-only state and is not sent to the server.
+
+  The limits (6 columns / 1000 rows) live in `server/src/config.ts`; if the contract changes, update server and the Android Data layer together and keep the limits consistent on both sides.
 - **Android networking gotchas**: the manifest currently has no `INTERNET` permission. The Android emulator reaches the host machine at `10.0.2.2` (not `localhost`); a physical tablet needs the machine's LAN IP, which is why the server binds to `0.0.0.0`. Plain `http://` requires a cleartext-traffic allowance (network security config) for debug builds.
 - **Android modularization**: the project is currently a single `:app` module (`com.avramenko.tableapp`). The required UI / Domain / Data split means adding Gradle modules (registered in `settings.gradle.kts`) with dependency direction UI → Domain ← Data; Domain must stay free of Android and networking dependencies.
 - **Tablet-only**: must be enforced (e.g. manifest/device-targeting and tablet-sized layouts), not just assumed from the emulator used.
