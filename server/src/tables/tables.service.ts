@@ -27,3 +27,22 @@ export function getRows(id: string, offset: number, limit: number) {
     rows: table.cells.slice(offset, offset + limit),
   };
 }
+
+export function updateCell(id: string, row: number, column: number, value: string) {
+  const table = getTable(id);
+  if (!table) {
+    throw new HttpError(404, "TABLE_NOT_FOUND", `Table "${id}" not found`);
+  }
+
+  const cellsRow = table.cells[row];
+  if (!cellsRow || column >= cellsRow.length) {
+    throw new HttpError(
+      400,
+      "CELL_OUT_OF_RANGE",
+      `Cell (${row}, ${column}) is outside the table`,
+    );
+  }
+
+  cellsRow[column] = value;
+  return { row, column, value };
+}

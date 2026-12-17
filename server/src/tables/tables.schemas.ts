@@ -31,3 +31,19 @@ export const rowsQuerySchema = z.object({
     .max(PAGE.maxLimit, `must be at most ${PAGE.maxLimit}`)
     .default(PAGE.defaultLimit),
 });
+
+// Cell colour is local UI state and is intentionally not part of this contract.
+export const updateCellSchema = z.object(
+  {
+    row: z
+      .int({ error: "must be an integer" })
+      .min(0, "must be at least 0"),
+    column: z
+      .int({ error: "must be an integer" })
+      .min(0, "must be at least 0"),
+    value: z
+      .string({ error: "must be a string" })
+      .max(LIMITS.maxCellLength, `must be at most ${LIMITS.maxCellLength} characters`),
+  },
+  { error: "must be a JSON object" },
+);
