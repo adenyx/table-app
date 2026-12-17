@@ -1,13 +1,6 @@
-import express from "express";
+import { createApp } from "./app.js";
+import { HOST, PORT } from "./config.js";
 
-const app = express();
-app.use(express.json());
-
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
-
-const PORT = Number(process.env.PORT ?? 3000);
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server on http://localhost:${PORT}`);
+createApp().listen(PORT, HOST, () => {
+  console.log(`Server on http://${HOST}:${PORT}`);
 });
