@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LIMITS } from "../config.js";
+import { LIMITS, PAGE } from "../config.js";
 
 export const createTableSchema = z.object(
   {
@@ -16,3 +16,18 @@ export const createTableSchema = z.object(
 );
 
 export type CreateTableInput = z.infer<typeof createTableSchema>;
+
+// Query-string values arrive as strings, hence z.coerce.
+export const rowsQuerySchema = z.object({
+  offset: z.coerce
+    .number({ error: "must be an integer" })
+    .int({ error: "must be an integer" })
+    .min(0, "must be at least 0")
+    .default(0),
+  limit: z.coerce
+    .number({ error: "must be an integer" })
+    .int({ error: "must be an integer" })
+    .min(1, "must be at least 1")
+    .max(PAGE.maxLimit, `must be at most ${PAGE.maxLimit}`)
+    .default(PAGE.defaultLimit),
+});
