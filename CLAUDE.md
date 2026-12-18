@@ -164,8 +164,8 @@ Repository methods throw only `TableError`, mapped in one place in `TableReposit
 ### Config, libraries, tests
 
 - Base URL: `api.baseUrl` in `android/local.properties` (git-ignored), default `http://10.0.2.2:3000/` (the emulator's alias for the host). Physical tablet: the Mac's LAN IP (the server binds to `0.0.0.0`), or USB + `adb reverse tcp:3000 tcp:3000` with `http://localhost:3000/`. Exposed as `BuildConfig.API_BASE_URL` of `:app`.
-- Cleartext HTTP is allowed only in debug builds (network security config in `app/src/debug`).
-- Libraries, all through `libs.versions.toml`: Retrofit + kotlinx-serialization converter, OkHttp (+ logging interceptor, debug only), kotlinx.serialization, Navigation Compose, lifecycle viewmodel-compose / runtime-compose. Tests: JUnit 4, kotlinx-coroutines-test, OkHttp MockWebServer. Add a library only when there is no simple way without it.
+- Cleartext HTTP is allowed only in debug builds (network security config in `app/src/debug`); a release build needs an `https` base URL.
+- Libraries, all through `libs.versions.toml`: Retrofit + kotlinx-serialization converter, OkHttp (+ logging interceptor, installed only when `logHttp` is set, i.e. in debug builds), kotlinx.serialization, Navigation Compose, lifecycle viewmodel-compose / runtime-compose. Tests: JUnit 4, kotlinx-coroutines-test, OkHttp MockWebServer. Add a library only when there is no simple way without it.
 - AGP 9 has built-in Kotlin: Android modules don't apply `org.jetbrains.kotlin.android`. JVM target 11 in every module.
 - Tests are JVM-only (`./gradlew test`): `TableRepositoryImpl` against MockWebServer; ViewModels against `FakeTableRepository` with `Dispatchers.setMain`.
 
@@ -173,8 +173,8 @@ Repository methods throw only `TableError`, mapped in one place in `TableReposit
 
 1. `chore(android): split into ui and domain modules, tablet-only setup` (done)
 2. `feat(android): data layer for the tables API` (done)
-3. `feat(android): input screen with size validation and table creation` (done; temporary `TableRoute` placeholder)
-3.1. `refactor(android): merge ui into app, drop Koin, trim template code`: brings steps 1–3 in line with this section.
-4. `feat(android): table screen with paged rows and cell selection`: table screen + ViewModel + tests, `NotFound` dialog.
-5. `feat(android): edit cells and save them to the server`: edit dialog, save flow, tests.
-6. `docs: add project README`: root README (how to run, architecture, decisions).
+3. `feat(android): input screen with size validation and table creation` (done)
+3.1. `refactor(android): merge ui into app, drop Koin, trim template code`: brings steps 1–3 in line with this section (done).
+4. `feat(android): table screen with paged rows and cell selection`: table screen + ViewModel + tests, `NotFound` dialog (done).
+5. `feat(android): edit cells and save them to the server`: edit dialog, save flow, tests (done).
+6. `docs: add project README`: root README (how to run, architecture, decisions) (done).
