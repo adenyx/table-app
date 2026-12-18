@@ -12,16 +12,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,15 +34,24 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
@@ -48,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.avramenko.tableapp.R
 import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
+import com.avramenko.tableapp.domain.TableLimits
 import com.avramenko.tableapp.ui.TableAppTheme
 import com.avramenko.tableapp.ui.selectedCellColors
 import com.avramenko.tableapp.ui.userMessage
@@ -57,6 +72,26 @@ private val CellHeight = 48.dp
 
 /** Keeps a one-column table from stretching across the whole tablet. */
 private val MaxCellWidth = 240.dp
+
+/** Material's "arrow back", drawn here because the icon sets are a separate library and this is the only icon. */
+private val BackArrow = ImageVector.Builder(
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+    autoMirror = true,
+).path(fill = SolidColor(Color.Black)) {
+    moveTo(20f, 11f)
+    horizontalLineTo(7.83f)
+    lineToRelative(5.59f, -5.59f)
+    lineTo(12f, 4f)
+    lineToRelative(-8f, 8f)
+    lineToRelative(8f, 8f)
+    lineToRelative(1.41f, -1.41f)
+    lineTo(7.83f, 13f)
+    horizontalLineTo(20f)
+    close()
+}.build()
 
 /** The next page is requested when fewer rows than this are left below the last visible one. */
 private const val PREFETCH_DISTANCE = 20
@@ -73,8 +108,12 @@ fun TableScreen(
         state = state,
         onBack = onBack,
         onCellClick = viewModel::onCellClick,
+        onCellDoubleClick = viewModel::onCellDoubleClick,
         onLoadMore = viewModel::loadMore,
         onRetry = viewModel::retry,
+        onEditTextChange = viewModel::onEditTextChange,
+        onEditConfirm = viewModel::onEditConfirm,
+        onEditDismiss = viewModel::onEditDismiss,
     )
 }
 
@@ -84,8 +123,12 @@ fun TableScreen(
     state: TableUiState,
     onBack: () -> Unit,
     onCellClick: (CellPosition) -> Unit,
+    onCellDoubleClick: (CellPosition) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
+    onEditTextChange: (String) -> Unit,
+    onEditConfirm: () -> Unit,
+    onEditDismiss: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -94,13 +137,10 @@ fun TableScreen(
                     Text(stringResource(R.string.table_title, state.table.rowCount, state.table.columnCount))
                 },
                 navigationIcon = {
-                    // A text arrow: the Material icons library would be a dependency for this one glyph.
                     IconButton(onClick = onBack) {
-                        val description = stringResource(R.string.table_back)
-                        Text(
-                            text = "←",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+                        Icon(
+                            imageVector = BackArrow,
+                            contentDescription = stringResource(R.string.table_back),
                         )
                     }
                 },
@@ -114,7 +154,7 @@ fun TableScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 state.rows.isEmpty() && error != null ->
                     LoadError(error, onRetry, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                else -> TableContent(state, onCellClick, onLoadMore, onRetry)
+                else -> TableContent(state, onCellClick, onCellDoubleClick, onLoadMore, onRetry)
             }
         }
     }
@@ -128,12 +168,17 @@ fun TableScreen(
             },
         )
     }
+
+    state.editing?.let { edit ->
+        EditCellDialog(edit, onEditTextChange, onEditConfirm, onEditDismiss)
+    }
 }
 
 @Composable
 private fun TableContent(
     state: TableUiState,
     onCellClick: (CellPosition) -> Unit,
+    onCellDoubleClick: (CellPosition) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -165,7 +210,7 @@ private fun TableContent(
 
             LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                 items(count = state.rows.size, key = { it }) { index ->
-                    TableRow(index, state.rows[index], state.selected, onCellClick)
+                    TableRow(index, state.rows[index], state.selected, onCellClick, onCellDoubleClick)
                 }
                 val error = state.error
                 if (error != null || state.isLoading) {
@@ -189,6 +234,7 @@ private fun TableRow(
     cells: List<String>,
     selected: Set<CellPosition>,
     onCellClick: (CellPosition) -> Unit,
+    onCellDoubleClick: (CellPosition) -> Unit,
 ) {
     val selectedColors = selectedCellColors()
     Row(modifier = Modifier.fillMaxWidth().height(CellHeight)) {
@@ -202,6 +248,7 @@ private fun TableRow(
                 container = if (isSelected) selectedColors.container else Color.Transparent,
                 content = if (isSelected) selectedColors.content else Color.Unspecified,
                 onClick = { onCellClick(position) },
+                onDoubleClick = { onCellDoubleClick(position) },
             )
         }
     }
@@ -227,13 +274,20 @@ private fun Cell(
     content: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
     onClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
             .fillMaxHeight()
             .background(container)
             .border(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant)
-            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onDoubleClick = onDoubleClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -265,10 +319,82 @@ private fun LoadError(error: TableError, onRetry: () -> Unit, modifier: Modifier
     }
 }
 
+/** Edits one cell; Save is also the keyboard's Done. Everything is disabled while the server call runs. */
+@Composable
+private fun EditCellDialog(
+    edit: CellEdit,
+    onTextChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // Keeps the cursor and the IME composition in the field, so the cursor can start after the text
+    // (a plain String field starts before it); the text itself always comes from the ViewModel.
+    var field by remember { mutableStateOf(TextFieldValue(edit.text, TextRange(edit.text.length))) }
+    val focusRequester = remember { FocusRequester() }
+    // Also after a failed save: the field was disabled meanwhile and lost the focus and the keyboard.
+    LaunchedEffect(edit.isSaving) {
+        if (!edit.isSaving) focusRequester.requestFocus()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(R.string.edit_title, ('A' + edit.position.column).toString(), edit.position.row + 1))
+        },
+        text = {
+            OutlinedTextField(
+                value = field.copy(text = edit.text),
+                onValueChange = {
+                    field = it
+                    onTextChange(it.text)
+                },
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                enabled = !edit.isSaving,
+                isError = edit.error != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                supportingText = {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            edit.error?.let { Text(it.userMessage()) }
+                        }
+                        Text(stringResource(R.string.edit_counter, edit.text.length, TableLimits.MAX_CELL_LENGTH))
+                    }
+                },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !edit.isSaving) {
+                if (edit.isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.edit_save))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !edit.isSaving) {
+                Text(stringResource(R.string.edit_cancel))
+            }
+        },
+    )
+}
+
 @Composable
 private fun TableScreenPreview(state: TableUiState) {
     TableAppTheme {
-        TableScreen(state = state, onBack = {}, onCellClick = {}, onLoadMore = {}, onRetry = {})
+        TableScreen(
+            state = state,
+            onBack = {},
+            onCellClick = {},
+            onCellDoubleClick = {},
+            onLoadMore = {},
+            onRetry = {},
+            onEditTextChange = {},
+            onEditConfirm = {},
+            onEditDismiss = {},
+        )
     }
 }
 

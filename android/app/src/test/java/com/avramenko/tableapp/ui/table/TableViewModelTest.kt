@@ -205,4 +205,159 @@ class TableViewModelTest {
 
         assertEquals(listOf(0, 2), repository.getRowsOffsets)
     }
+
+    @Test
+    fun cellDoubleClick_opensEditorWithCurrentValue() = runTest {
+        createViewModel()
+        runCurrent()
+        val position = CellPosition(row = 1, column = 0)
+
+        viewModel.onCellDoubleClick(position)
+
+        assertEquals(CellEdit(position, text = "r1-c0"), state.editing)
+    }
+
+    @Test
+    fun editTextChange_cutsTextToMaxLength() = runTest {
+        createViewModel()
+        runCurrent()
+        viewModel.onCellDoubleClick(CellPosition(0, 0))
+
+        viewModel.onEditTextChange("abcdef")
+        assertEquals("abcd", state.editing?.text)
+
+        viewModel.onEditTextChange("ab")
+        assertEquals("ab", state.editing?.text)
+    }
+
+    @Test
+    fun editConfirm_savesAndChangesOnlyThatCell() = runTest {
+        createViewModel()
+        runCurrent()
+        val rowsBefore = state.rows
+        viewModel.onCellDoubleClick(CellPosition(row = 1, column = 0))
+        viewModel.onEditTextChange("Hi")
+
+        viewModel.onEditConfirm()
+        assertEquals(true, state.editing?.isSaving)
+        runCurrent()
+
+        assertNull(state.editing)
+        assertEquals(listOf("Hi", "r1-c1"), state.rows[1])
+        assertSame(rowsBefore[0], state.rows[0])
+        assertEquals(listOf(FakeTableRepository.CellUpdate("table-1", row = 1, column = 0, value = "Hi")), repository.updateCellCalls)
+    }
+
+    @Test
+    fun editConfirm_error_keepsDialogOpenAndValueUnchanged() = runTest {
+        createViewModel()
+        runCurrent()
+        val rowsBefore = state.rows
+        val error = TableError.Connection(IOException("down"))
+        repository.updateCellError = error
+        viewModel.onCellDoubleClick(CellPosition(row = 0, column = 1))
+        viewModel.onEditTextChange("Hi")
+
+        viewModel.onEditConfirm()
+        runCurrent()
+
+        assertEquals(CellEdit(CellPosition(0, 1), text = "Hi", isSaving = false, error = error), state.editing)
+        assertEquals(rowsBefore, state.rows)
+        assertFalse(state.tableLost)
+
+        // Save again once the server is back: the error is gone and the value is saved.
+        repository.updateCellError = null
+        viewModel.onEditConfirm()
+        assertNull(state.editing?.error)
+        runCurrent()
+
+        assertNull(state.editing)
+        assertEquals("Hi", state.rows[0][1])
+        assertEquals(2, repository.updateCellCalls.size)
+    }
+
+    @Test
+    fun editConfirm_notFound_closesDialogAndSetsTableLost() = runTest {
+        createViewModel()
+        runCurrent()
+        val rowsBefore = state.rows
+        repository.updateCellError = TableError.NotFound()
+        viewModel.onCellDoubleClick(CellPosition(0, 0))
+        viewModel.onEditTextChange("Hi")
+
+        viewModel.onEditConfirm()
+        runCurrent()
+
+        assertTrue(state.tableLost)
+        assertNull(state.editing)
+        assertEquals(rowsBefore, state.rows)
+    }
+
+    @Test
+    fun editing_keepsSelection() = runTest {
+        createViewModel()
+        runCurrent()
+        val edited = CellPosition(row = 0, column = 0)
+        val other = CellPosition(row = 1, column = 1)
+        viewModel.onCellClick(edited)
+        viewModel.onCellClick(other)
+
+        viewModel.onCellDoubleClick(edited)
+        assertEquals(setOf(edited, other), state.selected)
+
+        viewModel.onEditTextChange("Hi")
+        viewModel.onEditConfirm()
+        runCurrent()
+
+        assertNull(state.editing)
+        assertEquals("Hi", state.rows[0][0])
+        assertEquals(setOf(edited, other), state.selected)
+    }
+
+    @Test
+    fun editConfirm_whileSaving_sendsOneRequest() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repository.updateCellGate = gate
+        createViewModel()
+        runCurrent()
+        viewModel.onCellDoubleClick(CellPosition(0, 0))
+        viewModel.onEditTextChange("Hi")
+
+        viewModel.onEditConfirm()
+        viewModel.onEditConfirm()
+        runCurrent()
+
+        assertEquals(1, repository.updateCellCalls.size)
+        assertEquals(true, state.editing?.isSaving)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, repository.updateCellCalls.size)
+        assertNull(state.editing)
+        assertEquals("Hi", state.rows[0][0])
+    }
+
+    @Test
+    fun editDismiss_closesDialogExceptWhileSaving() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        repository.updateCellGate = gate
+        createViewModel()
+        runCurrent()
+
+        viewModel.onCellDoubleClick(CellPosition(0, 0))
+        viewModel.onEditDismiss()
+        assertNull(state.editing)
+        assertTrue(repository.updateCellCalls.isEmpty())
+
+        viewModel.onCellDoubleClick(CellPosition(0, 0))
+        viewModel.onEditConfirm()
+        runCurrent()
+        viewModel.onEditDismiss()
+        assertEquals(true, state.editing?.isSaving)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertNull(state.editing)
+    }
 }

@@ -49,6 +49,20 @@ class FakeTableRepository : TableRepository {
         return rows.drop(offset).take(pageSize)
     }
 
-    override suspend fun updateCell(tableId: String, row: Int, column: Int, value: String): Unit =
-        TODO("Not used by the input and table screens")
+    /** When set, [updateCell] throws it instead of saving. */
+    var updateCellError: TableError? = null
+
+    /** When set, [updateCell] suspends until it is completed, so a test can observe the saving state. */
+    var updateCellGate: CompletableDeferred<Unit>? = null
+
+    /** Every [updateCell] call, in order. */
+    val updateCellCalls = mutableListOf<CellUpdate>()
+
+    data class CellUpdate(val tableId: String, val row: Int, val column: Int, val value: String)
+
+    override suspend fun updateCell(tableId: String, row: Int, column: Int, value: String) {
+        updateCellCalls += CellUpdate(tableId, row, column, value)
+        updateCellGate?.await()
+        updateCellError?.let { throw it }
+    }
 }
