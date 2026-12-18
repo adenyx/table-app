@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { randomString } from "../utils/random.js";
 import { HttpError } from "../errors.js";
-import { getTable, saveTable } from "./tables.store.js";
+import { getCurrentTable, getTable, saveTable } from "./tables.store.js";
 
 export function createTable(rowCount: number, columnCount: number) {
   const id = randomUUID();
@@ -12,6 +12,16 @@ export function createTable(rowCount: number, columnCount: number) {
   saveTable({ id, cells });
 
   return { id, rowCount, columnCount };
+}
+
+export function getLatestTable() {
+  const table = getCurrentTable();
+  if (!table) {
+    throw new HttpError(404, "TABLE_NOT_FOUND", "No table has been created yet");
+  }
+
+  // A table always has at least one row and one column (see createTableSchema).
+  return { id: table.id, rowCount: table.cells.length, columnCount: table.cells[0].length };
 }
 
 export function getRows(id: string, offset: number, limit: number) {

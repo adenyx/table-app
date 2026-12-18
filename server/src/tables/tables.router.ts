@@ -5,13 +5,17 @@ import {
   rowsQuerySchema,
   updateCellSchema,
 } from "./tables.schemas.js";
-import { createTable, getRows, updateCell } from "./tables.service.js";
+import { createTable, getLatestTable, getRows, updateCell } from "./tables.service.js";
 
 export const tablesRouter = Router();
 
 tablesRouter.post("/", (req, res) => {
   const { rowCount, columnCount } = validate(createTableSchema, req.body);
   res.status(201).json(createTable(rowCount, columnCount));
+});
+
+tablesRouter.get("/latest", (_req, res) => {
+  res.json(getLatestTable());
 });
 
 tablesRouter.get("/:id/rows", (req, res) => {

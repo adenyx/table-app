@@ -36,6 +36,7 @@ Generated cell values are random Latin-letter strings, 3–4 characters long. Ce
 | --- | --- | --- |
 | `GET` | `/health` | `200` |
 | `POST` | `/api/tables` | `201` |
+| `GET` | `/api/tables/latest` | `200` |
 | `GET` | `/api/tables/:id/rows?offset=0&limit=50` | `200` |
 | `PATCH` | `/api/tables/:id/cells` | `200` |
 
@@ -62,6 +63,18 @@ curl -X POST http://localhost:3000/api/tables \
 `rowCount` and `columnCount` must be integers within the limits above.
 
 The server keeps only the latest created table in memory: each `POST` replaces the previous one, and requests with the old `id` get `404 TABLE_NOT_FOUND`. There is one table per server, so two devices working at the same time will replace each other's table; nothing survives a restart.
+
+### `GET /api/tables/latest`
+
+Returns the id and size of the table the server currently holds, so a client can reopen it (for example after a restart of the app) and read its rows with `GET /api/tables/:id/rows`. `404 TABLE_NOT_FOUND` if no table has been created yet (or the server was restarted).
+
+```bash
+curl http://localhost:3000/api/tables/latest
+```
+
+```json
+{ "id": "cff3485c-8bb1-4f93-9205-f725ec8f04fd", "rowCount": 3, "columnCount": 2 }
+```
 
 ### `GET /api/tables/:id/rows`
 
@@ -112,6 +125,6 @@ Every error has the same shape:
 | 400 | `VALIDATION_ERROR` | Body or query fails validation (limits, non-integer, wrong type, value too long, bad `offset`/`limit`) |
 | 400 | `INVALID_JSON` | Request body is not valid JSON |
 | 400 | `CELL_OUT_OF_RANGE` | `row`/`column` is outside the table |
-| 404 | `TABLE_NOT_FOUND` | Unknown table `id`, or the table was replaced by a newer `POST /api/tables` |
+| 404 | `TABLE_NOT_FOUND` | Unknown table `id`, the table was replaced by a newer `POST /api/tables`, or (`GET /api/tables/latest`) no table has been created yet |
 | 404 | `NOT_FOUND` | Unknown route |
 | 500 | `INTERNAL_ERROR` | Unexpected server error |

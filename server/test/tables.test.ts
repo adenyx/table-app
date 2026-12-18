@@ -34,6 +34,8 @@ async function createTable(rowCount: number, columnCount: number): Promise<strin
   return res.body.id;
 }
 
+const getLatest = () => request("GET", "/api/tables/latest");
+
 const getRows = (id: string, query = "") => request("GET", `/api/tables/${id}/rows${query}`);
 
 const patchCell = (id: string, payload: unknown) =>
@@ -66,6 +68,40 @@ describe("tables API", () => {
 
     it("malformed JSON returns 400 INVALID_JSON", async () => {
       assertError(await request("POST", "/api/tables", "{oops"), 400, "INVALID_JSON");
+    });
+  });
+
+  describe("GET /api/tables/latest", () => {
+    // The store is a singleton of this test process and tests run in order: this one has to stay
+    // above every test that creates a table.
+    it("returns 404 TABLE_NOT_FOUND before any table is created", async () => {
+      assertError(await getLatest(), 404, "TABLE_NOT_FOUND");
+    });
+
+    it("returns the id and size of the latest table", async () => {
+      const id = await createTable(7, 4);
+
+      const res = await getLatest();
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, { id, rowCount: 7, columnCount: 4 });
+    });
+
+    it("returns the newer table once it replaces the previous one", async () => {
+      await createTable(7, 4);
+      const id = await createTable(2, 5);
+
+      assert.deepEqual((await getLatest()).body, { id, rowCount: 2, columnCount: 5 });
+    });
+
+    it("lets the client reopen the table and see a saved edit", async () => {
+      const id = await createTable(3, 2);
+      assert.equal((await patchCell(id, { row: 2, column: 1, value: "Hi" })).status, 200);
+
+      const latest = (await getLatest()).body;
+      assert.equal(latest.id, id);
+
+      const rows = (await getRows(latest.id)).body.rows;
+      assert.equal(rows[2][1], "Hi");
     });
   });
 
