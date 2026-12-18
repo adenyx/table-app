@@ -17,7 +17,7 @@ export function createTable(rowCount: number, columnCount: number) {
 export function getRows(id: string, offset: number, limit: number) {
   const table = getTable(id);
   if (!table) {
-    throw new HttpError(404, "TABLE_NOT_FOUND", `Table "${id}" not found`);
+    throw new HttpError(404, "TABLE_NOT_FOUND", "Table not found or replaced by a newer one");
   }
 
   return {
@@ -31,7 +31,7 @@ export function getRows(id: string, offset: number, limit: number) {
 export function updateCell(id: string, row: number, column: number, value: string) {
   const table = getTable(id);
   if (!table) {
-    throw new HttpError(404, "TABLE_NOT_FOUND", `Table "${id}" not found`);
+    throw new HttpError(404, "TABLE_NOT_FOUND", "Table not found or replaced by a newer one");
   }
 
   const cellsRow = table.cells[row];

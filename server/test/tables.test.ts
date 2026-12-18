@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import { createApp } from "../src/app.js";
 
 type ApiResponse = { status: number; body: any };
@@ -107,7 +107,8 @@ describe("tables API", () => {
     const ROWS = 120;
     const COLUMNS = 3;
 
-    before(async () => {
+    // The server keeps only the latest table, so every test gets its own.
+    beforeEach(async () => {
       id = await createTable(ROWS, COLUMNS);
     });
 
@@ -154,8 +155,9 @@ describe("tables API", () => {
     });
 
     it("different tables hold different data", async () => {
-      const other = await createTable(ROWS, COLUMNS);
+      // Read table A before creating B: B replaces A on the server.
       const a = await getRows(id, "?limit=100");
+      const other = await createTable(ROWS, COLUMNS);
       const b = await getRows(other, "?limit=100");
       assert.notDeepEqual(a.body.rows, b.body.rows);
     });
@@ -189,7 +191,7 @@ describe("tables API", () => {
     const COLUMNS = 2;
     let id: string;
 
-    before(async () => {
+    beforeEach(async () => {
       id = await createTable(ROWS, COLUMNS);
     });
 
@@ -223,6 +225,37 @@ describe("tables API", () => {
         404,
         "TABLE_NOT_FOUND",
       );
+    });
+  });
+
+  describe("only the latest table is kept", () => {
+    it("a new table replaces the previous one", async () => {
+      const idA = await createTable(3, 2);
+      assert.equal((await getRows(idA)).status, 200);
+
+      const idB = await createTable(4, 2);
+      assert.notEqual(idB, idA);
+
+      assertError(await getRows(idA), 404, "TABLE_NOT_FOUND");
+      assertError(await patchCell(idA, { row: 0, column: 0, value: "x" }), 404, "TABLE_NOT_FOUND");
+
+      const rowsB = await getRows(idB);
+      assert.equal(rowsB.status, 200);
+      assert.equal(rowsB.body.total, 4);
+
+      const res = await patchCell(idB, { row: 0, column: 0, value: "ok" });
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, { row: 0, column: 0, value: "ok" });
+    });
+
+    it("a rejected request with the old id does not touch the new table", async () => {
+      const idA = await createTable(3, 2);
+      const idB = await createTable(3, 2);
+      const rowsBefore = (await getRows(idB)).body.rows;
+
+      assertError(await patchCell(idA, { row: 0, column: 0, value: "x" }), 404, "TABLE_NOT_FOUND");
+
+      assert.deepEqual((await getRows(idB)).body.rows, rowsBefore);
     });
   });
 });

@@ -57,7 +57,7 @@ Dependencies are managed through the version catalog `android/gradle/libs.versio
 ## Architecture notes
 
 - **Client ↔ server contract**: the two halves are only connected through this HTTP API (JSON; full examples and error codes in [server/README.md](server/README.md)):
-  - `POST /api/tables` with `{ rowCount, columnCount }` → `201 { id, rowCount, columnCount }`. The server generates the random data and keeps it in memory.
+  - `POST /api/tables` with `{ rowCount, columnCount }` → `201 { id, rowCount, columnCount }`. The server generates the random data and keeps only the latest table in memory: a new POST replaces the previous table, and requests with the old `id` get `404 TABLE_NOT_FOUND`. On `404 TABLE_NOT_FOUND` the Android client should offer to go back to the first screen.
   - `GET /api/tables/:id/rows?offset=&limit=` → `{ offset, limit, total, rows: string[][] }` (`limit` default 50, max 100).
   - `PATCH /api/tables/:id/cells` with `{ row, column, value }` (zero-based, `value` up to 4 chars) → `{ row, column, value }`.
   - Errors: `{ "error": { "code", "message" } }` with HTTP 400 / 404 / 500; clients branch on `code`.

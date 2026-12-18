@@ -1,6 +1,6 @@
 # Table server
 
-Node.js + TypeScript (Express 5, zod). Generates random table data and validates the limits. Tables live in memory and are lost on restart.
+Node.js + TypeScript (Express 5, zod). Generates random table data and validates the limits. Only the latest table is kept, in memory (see `POST /api/tables`).
 
 ## Run
 
@@ -61,6 +61,8 @@ curl -X POST http://localhost:3000/api/tables \
 
 `rowCount` and `columnCount` must be integers within the limits above.
 
+The server keeps only the latest created table in memory: each `POST` replaces the previous one, and requests with the old `id` get `404 TABLE_NOT_FOUND`. There is one table per server, so two devices working at the same time will replace each other's table; nothing survives a restart.
+
 ### `GET /api/tables/:id/rows`
 
 Returns a page of rows. `offset` (default `0`) is the index of the first row, `limit` (default `50`, max `100`) is the page size. An `offset` past the end returns an empty `rows` array.
@@ -110,6 +112,6 @@ Every error has the same shape:
 | 400 | `VALIDATION_ERROR` | Body or query fails validation (limits, non-integer, wrong type, value too long, bad `offset`/`limit`) |
 | 400 | `INVALID_JSON` | Request body is not valid JSON |
 | 400 | `CELL_OUT_OF_RANGE` | `row`/`column` is outside the table |
-| 404 | `TABLE_NOT_FOUND` | Unknown table `id` |
+| 404 | `TABLE_NOT_FOUND` | Unknown table `id`, or the table was replaced by a newer `POST /api/tables` |
 | 404 | `NOT_FOUND` | Unknown route |
 | 500 | `INTERNAL_ERROR` | Unexpected server error |

@@ -1,11 +1,12 @@
 export type Table = { id: string; cells: string[][] };
 
-const tables = new Map<string, Table>();
+// The server holds a single table: saving a new one replaces the previous one.
+let currentTable: Table | null = null;
 
 export function saveTable(table: Table): void {
-  tables.set(table.id, table);
+  currentTable = table;
 }
 
 export function getTable(id: string): Table | undefined {
-  return tables.get(id);
+  return currentTable?.id === id ? currentTable : undefined;
 }
