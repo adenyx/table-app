@@ -90,7 +90,7 @@ Module dependencies are `implementation`, so `:ui` can't see `:data`; only `:app
 
 ```
 app/src/main/java/com/avramenko/tableapp/
-  TableApplication.kt     startKoin { modules(dataModule(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG), uiModule) }
+  TableApplication.kt     startKoin { androidContext(this@TableApplication); modules(dataModule(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG), uiModule) }
   MainActivity.kt         enableEdgeToEdge(); setContent { TableAppRoot() }
 app/src/debug/            AndroidManifest.xml + res/xml/network_security_config.xml (cleartext HTTP, debug only)
 domain/src/main/kotlin/com/avramenko/tableapp/domain/
