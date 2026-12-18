@@ -80,7 +80,7 @@ The design the Android steps implement. Follow it and don't add what it doesn't 
 | Module | Plugin | Depends on | Responsibility |
 | --- | --- | --- | --- |
 | `:app` | `com.android.application` | `:ui`, `:data` | Composition root: `TableApplication` starts Koin, `MainActivity`, manifest (INTERNET, tablet-only), debug-only cleartext, `BuildConfig.API_BASE_URL` |
-| `:ui` | `com.android.library` + Compose | `:domain` | Theme, navigation, screens, ViewModels, strings |
+| `:ui` | `com.android.library` + Compose + serialization (type-safe routes) | `:domain` | Theme, navigation, screens, ViewModels, strings |
 | `:domain` | `org.jetbrains.kotlin.jvm` (no Android) | — | Models, `TableRepository` interface, `TableError`, `TableLimits` |
 | `:data` | `com.android.library` | `:domain` | Retrofit API + DTOs, `TableRepositoryImpl`, Koin `dataModule` |
 
@@ -105,7 +105,7 @@ data/src/test/…           TableRepositoryImplTest (MockWebServer)
 ui/src/main/java/com/avramenko/tableapp/ui/
   TableAppRoot.kt         theme + tablet guard + NavHost; routes InputRoute, TableRoute(tableId, rowCount, columnCount)
   UiModule.kt             Koin: viewModelOf(::InputViewModel), viewModelOf(::TableViewModel)
-  ErrorMessages.kt        TableError → @StringRes
+  ErrorMessages.kt        TableError → user text: a @StringRes per error, except Rejected, which shows the server's message
   theme/                  Color.kt, Theme.kt, Type.kt (moved from :app)
   input/                  InputScreen.kt, InputViewModel.kt (+ InputUiState)
   table/                  TableScreen.kt, EditCellDialog.kt, TableViewModel.kt (+ TableUiState, CellPosition, CellEdit)
