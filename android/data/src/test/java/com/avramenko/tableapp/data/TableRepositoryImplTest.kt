@@ -8,6 +8,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,6 +40,32 @@ class TableRepositoryImplTest {
         assertEquals("POST", request.method)
         assertEquals("/api/tables", request.url.encodedPath)
         assertEquals("""{"rowCount":3,"columnCount":2}""", request.body?.utf8())
+    }
+
+    @Test
+    fun getLatestTable_mapsResponse() = runTest {
+        enqueueJson(200, """{"id":"abc","rowCount":3,"columnCount":2}""")
+
+        val table = repository.getLatestTable()
+
+        assertEquals(Table(id = "abc", rowCount = 3, columnCount = 2), table)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/tables/latest", request.url.encodedPath)
+    }
+
+    @Test
+    fun getLatestTable_whenServerHasNone_isNull() = runTest {
+        enqueueJson(404, """{"error":{"code":"TABLE_NOT_FOUND","message":"No table has been created yet"}}""")
+
+        assertNull(repository.getLatestTable())
+    }
+
+    @Test
+    fun getLatestTable_serverError_isStillAnError() = runTest {
+        enqueueJson(500, """{"error":{"code":"INTERNAL_ERROR","message":"Internal server error"}}""")
+
+        expectError<TableError.Unexpected> { repository.getLatestTable() }
     }
 
     @Test

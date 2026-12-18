@@ -27,6 +27,25 @@ class FakeTableRepository : TableRepository {
         return Table(id = tableId, rowCount = rowCount, columnCount = columnCount)
     }
 
+    /** The table [getLatestTable] returns; `null` means the server has none. */
+    var latestTable: Table? = null
+
+    /** When set, [getLatestTable] throws it instead of returning [latestTable]. */
+    var getLatestTableError: TableError? = null
+
+    /** When set, [getLatestTable] suspends until it is completed, so a test can observe the loading state. */
+    var getLatestTableGate: CompletableDeferred<Unit>? = null
+
+    var getLatestTableCalls: Int = 0
+        private set
+
+    override suspend fun getLatestTable(): Table? {
+        getLatestTableCalls++
+        getLatestTableGate?.await()
+        getLatestTableError?.let { throw it }
+        return latestTable
+    }
+
     /** All the rows of the table; [getRows] serves them in pages. */
     var rows: List<List<String>> = emptyList()
 

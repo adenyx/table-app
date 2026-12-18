@@ -46,9 +46,15 @@ internal class TableRepositoryImpl(
 ) : TableRepository {
 
     override suspend fun createTable(rowCount: Int, columnCount: Int): Table = call {
-        val table = api.createTable(CreateTableRequest(rowCount = rowCount, columnCount = columnCount))
-        Table(id = table.id, rowCount = table.rowCount, columnCount = table.columnCount)
+        api.createTable(CreateTableRequest(rowCount = rowCount, columnCount = columnCount)).toTable()
     }
+
+    override suspend fun getLatestTable(): Table? =
+        try {
+            call { api.getLatestTable().toTable() }
+        } catch (e: TableError.NotFound) {
+            null // the server has no table: not an error for the caller
+        }
 
     override suspend fun getRows(tableId: String, offset: Int): List<List<String>> = call {
         api.getRows(tableId, offset = offset, limit = PAGE_SIZE).rows
@@ -72,6 +78,8 @@ internal class TableRepositoryImpl(
             throw TableError.Unexpected(e)
         }
     }
+
+    private fun TableDto.toTable() = Table(id = id, rowCount = rowCount, columnCount = columnCount)
 
     private fun HttpException.toTableError(): TableError {
         val error = errorOrNull()

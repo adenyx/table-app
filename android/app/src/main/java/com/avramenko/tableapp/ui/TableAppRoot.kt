@@ -58,7 +58,7 @@ private fun TableAppNavHost(repository: TableRepository) {
         composable<InputRoute> {
             InputScreen(
                 viewModel = viewModel { InputViewModel(repository) },
-                onTableCreated = { table ->
+                onOpenTable = { table ->
                     navController.navigate(TableRoute(table.id, table.rowCount, table.columnCount))
                 },
             )

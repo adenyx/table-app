@@ -137,6 +137,7 @@ data class Table(val id: String, val rowCount: Int, val columnCount: Int)
 
 interface TableRepository {
     suspend fun createTable(rowCount: Int, columnCount: Int): Table
+    suspend fun getLatestTable(): Table?                                    // null if the server has none (404 TABLE_NOT_FOUND)
     suspend fun getRows(tableId: String, offset: Int): List<List<String>>   // up to 100 rows (the server max), a :data detail
     suspend fun updateCell(tableId: String, row: Int, column: Int, value: String)
 }
@@ -155,7 +156,7 @@ Repository methods throw only `TableError`, mapped in one place in `TableReposit
 
 - Each screen: a ViewModel exposing one `StateFlow<…UiState>` (immutable data class); a stateless `…Screen(state, callbacks)` with at most two `@Preview`s on a tablet device; a route wrapper `…Screen(viewModel, navigation callbacks)` that collects with `collectAsStateWithLifecycle()`. State lives in ViewModels, so rotation and scrolling keep it.
 - Navigation Compose with type-safe `@Serializable` routes; `TableViewModel` gets a `Table` built from `TableRoute`.
-- **Input screen**: rows and columns fields side by side in a centred card (max ~560dp), top-aligned, no sign between them; digits only; inline errors from `TableLimits` (once a field is non-empty); button enabled only when both are valid. Submit → `createTable` (progress in the button, fields disabled) → navigate to `TableRoute` once (state-based: `createdTable` is set, then cleared by `onNavigated()`). Errors are shown under the button. Going back keeps the entered values.
+- **Input screen**: rows and columns fields side by side in a centred card (max ~560dp), top-aligned, no sign between them; digits only; inline errors from `TableLimits` (once a field is non-empty); button enabled only when both are valid. Submit → `createTable` (progress in the button, fields disabled) → navigate to `TableRoute` once (state-based: `tableToOpen` is set, then cleared by `onNavigated()`). Errors are shown under the buttons. Going back keeps the entered values. **"Get last table"** (outlined button under "Build table"): shown when `getLatestTable()` returns a table on start or a table has been built; a click asks the server again and opens that table the same way (`tableToOpen`), so the table screen reloads its rows and shows saved edits; if the server has lost the table the button disappears.
 - **Table screen**: top bar (back, "Table R × C"), fixed header row (`#`, A…F) above a `LazyColumn` of rows: row number + `columnCount` cells with `weight(1f)`, fixed height, thin borders. The next page is appended when the last visible row is within ~20 of the loaded end. First page: full-screen loader, or error + Retry; later pages: footer loader or Retry.
 - **Cells**: `combinedClickable(onClick = toggle green, onDoubleClick = edit)`. Green = `Set<CellPosition>` in the ViewModel (client-only, never sent). Edit = `AlertDialog` (a private composable in `TableScreen.kt`) with a field limited to `MAX_CELL_LENGTH`; Save → `updateCell` with progress and errors inside the dialog; the cell changes only after the server confirms.
 - `TableError.NotFound` on the table screen (paging or saving) → dialog "This table was replaced by a newer one" → back to the input screen.
@@ -179,3 +180,4 @@ Repository methods throw only `TableError`, mapped in one place in `TableReposit
 4. `feat(android): table screen with paged rows and cell selection`: table screen + ViewModel + tests, `NotFound` dialog (done).
 5. `feat(android): edit cells and save them to the server`: edit dialog, save flow, tests (done).
 6. `docs: add project README`: root README (how to run, architecture, decisions) (done).
+7. Two commits: `feat(server): add GET /api/tables/latest` and `feat(android): add "Get last table" button to the input screen`, so saved cell edits can be checked from the app (done).

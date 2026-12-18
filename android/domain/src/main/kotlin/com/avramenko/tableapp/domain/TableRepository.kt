@@ -4,6 +4,9 @@ package com.avramenko.tableapp.domain
 interface TableRepository {
     suspend fun createTable(rowCount: Int, columnCount: Int): Table
 
+    /** The table the server holds now, or `null` if it has none (nothing created yet, or the server restarted). */
+    suspend fun getLatestTable(): Table?
+
     /** Up to 100 rows (the server maximum, a `:data` detail); fewer or none past the end of the table. */
     suspend fun getRows(tableId: String, offset: Int): List<List<String>>
 

@@ -55,6 +55,7 @@ To point the app elsewhere, set `api.baseUrl` in `android/local.properties` (git
 - **Editing in a dialog.** A double tap opens a dialog with a field limited to 4 characters. The cell changes only after the server confirms the save; on failure the dialog stays open with the error.
 - **Green cells are client-only state** in the ViewModel: they survive rotation and scrolling, are never sent to the server, and are gone when the table screen is left.
 - **`404 TABLE_NOT_FOUND` is handled**: the server keeps only the latest table, so if another client replaced it, the table screen says so and goes back to the input screen.
+- **"Get last table" button**: the input screen asks `GET /api/tables/latest` on start (and remembers a table it built) and shows the button when the server holds a table. A click reopens that table and loads its rows again, so an edit saved earlier shows up. Colours are client-only and are not restored.
 - **Plain Compose cells** (`Box` + `Text` in a `LazyColumn`). A custom-drawn one-node row was tried and dropped: in a release build the simple version scrolls fine even on a low-end phone; the jank seen earlier came from the debug build.
 - **Cleartext HTTP only in debug builds** (network security config in `app/src/debug`). A release build needs an `https` base URL.
 - **Tablets only**: `<supports-screens>` with `requiresSmallestWidthDp="600"` filters installs from the store, and `TableAppRoot` shows a "designed for tablets" screen when the smallest width is under 600 dp (for sideloaded installs).

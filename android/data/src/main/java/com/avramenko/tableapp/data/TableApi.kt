@@ -13,6 +13,9 @@ internal interface TableApi {
     @POST("api/tables")
     suspend fun createTable(@Body request: CreateTableRequest): TableDto
 
+    @GET("api/tables/latest")
+    suspend fun getLatestTable(): TableDto
+
     @GET("api/tables/{id}/rows")
     suspend fun getRows(
         @Path("id") tableId: String,

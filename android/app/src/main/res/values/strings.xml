@@ -9,6 +9,7 @@
     <string name="input_range_hint">%1$d to %2$d</string>
     <string name="input_range_error">Enter a number from %1$d to %2$d</string>
     <string name="input_submit">Build table</string>
+    <string name="input_open_last">Get last table</string>
 
     <string name="error_connection">Can\'t reach the server. Make sure it is running.</string>
     <string name="error_not_found">This table was replaced by a newer one.</string>

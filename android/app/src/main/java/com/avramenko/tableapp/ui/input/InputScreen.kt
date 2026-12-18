@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,17 +44,17 @@ import com.avramenko.tableapp.ui.TableAppTheme
 import com.avramenko.tableapp.ui.userMessage
 import java.io.IOException
 
-/** Collects the [viewModel] state and calls [onTableCreated] once per created table. */
+/** Collects the [viewModel] state and calls [onOpenTable] once per table to show (built or the last one). */
 @Composable
 fun InputScreen(
     viewModel: InputViewModel,
-    onTableCreated: (Table) -> Unit,
+    onOpenTable: (Table) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.createdTable) {
-        state.createdTable?.let { table ->
-            onTableCreated(table)
+    LaunchedEffect(state.tableToOpen) {
+        state.tableToOpen?.let { table ->
+            onOpenTable(table)
             viewModel.onNavigated()
         }
     }
@@ -63,6 +64,7 @@ fun InputScreen(
         onRowsChange = viewModel::onRowsChange,
         onColumnsChange = viewModel::onColumnsChange,
         onSubmit = viewModel::onSubmit,
+        onOpenLastTable = viewModel::onOpenLastTable,
     )
 }
 
@@ -72,6 +74,7 @@ fun InputScreen(
     onRowsChange: (String) -> Unit,
     onColumnsChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onOpenLastTable: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val submit = {
@@ -108,7 +111,7 @@ fun InputScreen(
                             label = stringResource(R.string.input_rows_label),
                             range = TableLimits.ROWS,
                             isError = state.rowsError,
-                            enabled = !state.isLoading,
+                            enabled = !state.isBusy,
                             imeAction = ImeAction.Next,
                             modifier = Modifier.weight(1f),
                         )
@@ -118,7 +121,7 @@ fun InputScreen(
                             label = stringResource(R.string.input_columns_label),
                             range = TableLimits.COLUMNS,
                             isError = state.columnsError,
-                            enabled = !state.isLoading,
+                            enabled = !state.isBusy,
                             imeAction = ImeAction.Done,
                             keyboardActions = KeyboardActions(onDone = { submit() }),
                             modifier = Modifier.weight(1f),
@@ -127,7 +130,7 @@ fun InputScreen(
 
                     Button(
                         onClick = submit,
-                        enabled = state.canSubmit,
+                        enabled = state.canSubmit && !state.isLoadingLast,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         if (state.isLoading) {
@@ -138,6 +141,23 @@ fun InputScreen(
                             )
                         } else {
                             Text(stringResource(R.string.input_submit))
+                        }
+                    }
+
+                    if (state.hasLastTable) {
+                        OutlinedButton(
+                            onClick = onOpenLastTable,
+                            enabled = !state.isLoading,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            if (state.isLoadingLast) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text(stringResource(R.string.input_open_last))
+                            }
                         }
                     }
 
@@ -187,7 +207,13 @@ private fun SizeField(
 @Composable
 private fun InputScreenPreview(state: InputUiState) {
     TableAppTheme {
-        InputScreen(state = state, onRowsChange = {}, onColumnsChange = {}, onSubmit = {})
+        InputScreen(
+            state = state,
+            onRowsChange = {},
+            onColumnsChange = {},
+            onSubmit = {},
+            onOpenLastTable = {},
+        )
     }
 }
 
@@ -197,7 +223,7 @@ private fun InputScreenEmptyPreview() {
     InputScreenPreview(InputUiState())
 }
 
-/** Both field errors and a server error at once. */
+/** Both field errors and a server error at once, with the "Get last table" button shown. */
 @Preview(name = "Errors", device = Devices.TABLET)
 @Composable
 private fun InputScreenErrorsPreview() {
@@ -205,6 +231,7 @@ private fun InputScreenErrorsPreview() {
         InputUiState(
             rowsText = "1001",
             columnsText = "7",
+            hasLastTable = true,
             error = TableError.Connection(IOException("Connection refused")),
         ),
     )
