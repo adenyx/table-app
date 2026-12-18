@@ -1,12 +1,9 @@
 package com.avramenko.tableapp.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,9 +22,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.avramenko.tableapp.R
+import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableRepository
 import com.avramenko.tableapp.ui.input.InputScreen
 import com.avramenko.tableapp.ui.input.InputViewModel
+import com.avramenko.tableapp.ui.table.TableScreen
+import com.avramenko.tableapp.ui.table.TableViewModel
 import kotlinx.serialization.Serializable
 
 private const val MIN_TABLET_SMALLEST_WIDTH_DP = 600
@@ -65,38 +65,13 @@ private fun TableAppNavHost(repository: TableRepository) {
         }
         composable<TableRoute> { entry ->
             val route = entry.toRoute<TableRoute>()
-            // Temporary: replaced by the real table screen in the next step.
-            TablePlaceholder(route, onBack = { navController.popBackStack() })
-        }
-    }
-}
-
-@Composable
-private fun TablePlaceholder(route: TableRoute, onBack: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(
-                    R.string.table_placeholder_title,
-                    route.tableId,
-                    route.rowCount,
-                    route.columnCount,
-                ),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
+            TableScreen(
+                viewModel = viewModel {
+                    TableViewModel(Table(route.tableId, route.rowCount, route.columnCount), repository)
+                },
+                // Pops down to the input screen but never past it, so a repeated call (a double tap on OK) is harmless.
+                onBack = { navController.popBackStack(InputRoute, inclusive = false) },
             )
-            Button(onClick = onBack) {
-                Text(stringResource(R.string.table_placeholder_back))
-            }
         }
     }
 }

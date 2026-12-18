@@ -15,6 +15,8 @@
     <string name="error_rejected">The server rejected the request.</string>
     <string name="error_unexpected">Something went wrong. Please try again.</string>
 
-    <string name="table_placeholder_title">Table %1$s: %2$d × %3$d</string>
-    <string name="table_placeholder_back">Back</string>
+    <string name="table_title">Table %1$d × %2$d</string>
+    <string name="table_back">Back</string>
+    <string name="table_row_number_header">#</string>
+    <string name="table_retry">Retry</string>
 </resources>

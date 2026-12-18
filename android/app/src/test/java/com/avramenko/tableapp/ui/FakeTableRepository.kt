@@ -27,9 +27,28 @@ class FakeTableRepository : TableRepository {
         return Table(id = tableId, rowCount = rowCount, columnCount = columnCount)
     }
 
-    override suspend fun getRows(tableId: String, offset: Int): List<List<String>> =
-        TODO("Not used by the input screen")
+    /** All the rows of the table; [getRows] serves them in pages. */
+    var rows: List<List<String>> = emptyList()
+
+    /** Rows per page; the real server's maximum is 100. */
+    var pageSize: Int = 100
+
+    /** When set, [getRows] throws it instead of returning a page. */
+    var getRowsError: TableError? = null
+
+    /** When set, [getRows] suspends until it is completed, so a test can observe the loading state. */
+    var getRowsGate: CompletableDeferred<Unit>? = null
+
+    /** The `offset` of every [getRows] call, in order. */
+    val getRowsOffsets = mutableListOf<Int>()
+
+    override suspend fun getRows(tableId: String, offset: Int): List<List<String>> {
+        getRowsOffsets += offset
+        getRowsGate?.await()
+        getRowsError?.let { throw it }
+        return rows.drop(offset).take(pageSize)
+    }
 
     override suspend fun updateCell(tableId: String, row: Int, column: Int, value: String): Unit =
-        TODO("Not used by the input screen")
+        TODO("Not used by the input and table screens")
 }
