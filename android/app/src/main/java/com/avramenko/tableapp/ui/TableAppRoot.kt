@@ -19,12 +19,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.avramenko.tableapp.R
+import com.avramenko.tableapp.domain.TableRepository
 import com.avramenko.tableapp.ui.input.InputScreen
-import com.avramenko.tableapp.ui.theme.TableAppTheme
+import com.avramenko.tableapp.ui.input.InputViewModel
 import kotlinx.serialization.Serializable
 
 private const val MIN_TABLET_SMALLEST_WIDTH_DP = 600
@@ -36,26 +39,27 @@ data object InputRoute
 data class TableRoute(val tableId: String, val rowCount: Int, val columnCount: Int)
 
 @Composable
-fun TableAppRoot() {
+fun TableAppRoot(repository: TableRepository) {
     TableAppTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             if (LocalConfiguration.current.smallestScreenWidthDp < MIN_TABLET_SMALLEST_WIDTH_DP) {
                 CenteredMessage(stringResource(R.string.tablet_only_message))
             } else {
-                TableAppNavHost()
+                TableAppNavHost(repository)
             }
         }
     }
 }
 
 @Composable
-private fun TableAppNavHost() {
+private fun TableAppNavHost(repository: TableRepository) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = InputRoute) {
         composable<InputRoute> {
             InputScreen(
+                viewModel = viewModel { InputViewModel(repository) },
                 onTableCreated = { table ->
-                    navController.navigate(TableRoute(table.id, table.size.rows, table.size.columns))
+                    navController.navigate(TableRoute(table.id, table.rowCount, table.columnCount))
                 },
             )
         }
@@ -114,9 +118,13 @@ private fun CenteredMessage(text: String) {
     }
 }
 
-/** On a phone only the tablet guard is composed; the tablet content is previewed by the screens themselves. */
+/** What a phone shows; the tablet content is previewed by the screens themselves. */
 @Preview(name = "Phone", device = Devices.PIXEL_7)
 @Composable
-private fun TableAppRootPhonePreview() {
-    TableAppRoot()
+private fun TabletOnlyPreview() {
+    TableAppTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            CenteredMessage(stringResource(R.string.tablet_only_message))
+        }
+    }
 }

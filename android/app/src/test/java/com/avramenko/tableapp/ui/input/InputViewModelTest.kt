@@ -2,7 +2,6 @@ package com.avramenko.tableapp.ui.input
 
 import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
-import com.avramenko.tableapp.domain.TableSize
 import com.avramenko.tableapp.ui.FakeTableRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,8 +123,7 @@ class InputViewModelTest {
         viewModel.onSubmit()
         runCurrent()
 
-        assertEquals(TableSize(rows = 10, columns = 3), repository.lastCreatedSize)
-        assertEquals(Table(id = "abc", size = TableSize(rows = 10, columns = 3)), state.createdTable)
+        assertEquals(Table(id = "abc", rowCount = 10, columnCount = 3), state.createdTable)
         assertFalse(state.isLoading)
         assertNull(state.error)
 
@@ -189,7 +187,7 @@ class InputViewModelTest {
         runCurrent()
 
         assertFalse(state.isLoading)
-        assertEquals(Table(id = "table-1", size = TableSize(rows = 10, columns = 3)), state.createdTable)
+        assertEquals(Table(id = "table-1", rowCount = 10, columnCount = 3), state.createdTable)
         assertEquals(1, repository.createTableCalls)
     }
 }

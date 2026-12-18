@@ -1,10 +1,8 @@
 package com.avramenko.tableapp.data
 
-import com.avramenko.tableapp.domain.RowsPage
 import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
 import com.avramenko.tableapp.domain.TableRepository
-import com.avramenko.tableapp.domain.TableSize
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -13,25 +11,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.koin.core.KoinApplication
-import org.koin.dsl.koinApplication
 
-/** Runs the real [dataModule] against a [MockWebServer]. */
+/** Runs the real [createTableRepository] against a [MockWebServer]. */
 class TableRepositoryImplTest {
     private val server = MockWebServer()
-    private lateinit var koin: KoinApplication
     private lateinit var repository: TableRepository
 
     @Before
     fun setUp() {
         server.start()
-        koin = koinApplication { modules(dataModule(server.url("/").toString(), logHttp = false)) }
-        repository = koin.koin.get()
+        repository = createTableRepository(server.url("/").toString(), logHttp = false)
     }
 
     @After
     fun tearDown() {
-        koin.close()
         server.close()
     }
 
@@ -39,9 +32,9 @@ class TableRepositoryImplTest {
     fun createTable_sendsSizeAndMapsResponse() = runTest {
         enqueueJson(201, """{"id":"abc","rowCount":3,"columnCount":2}""")
 
-        val table = repository.createTable(TableSize(rows = 3, columns = 2))
+        val table = repository.createTable(rowCount = 3, columnCount = 2)
 
-        assertEquals(Table(id = "abc", size = TableSize(rows = 3, columns = 2)), table)
+        assertEquals(Table(id = "abc", rowCount = 3, columnCount = 2), table)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/tables", request.url.encodedPath)
@@ -52,9 +45,9 @@ class TableRepositoryImplTest {
     fun getRows_requestsOffsetWithMaxPageSizeAndMapsResponse() = runTest {
         enqueueJson(200, """{"offset":200,"limit":100,"total":250,"rows":[["ekuL","IxB"],["tyj","XbQY"]]}""")
 
-        val page = repository.getRows("abc", offset = 200)
+        val rows = repository.getRows("abc", offset = 200)
 
-        assertEquals(RowsPage(total = 250, rows = listOf(listOf("ekuL", "IxB"), listOf("tyj", "XbQY"))), page)
+        assertEquals(listOf(listOf("ekuL", "IxB"), listOf("tyj", "XbQY")), rows)
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/api/tables/abc/rows", request.url.encodedPath)
@@ -85,7 +78,7 @@ class TableRepositoryImplTest {
     fun validationError_isRejectedWithServerMessage() = runTest {
         enqueueJson(400, """{"error":{"code":"VALIDATION_ERROR","message":"rowCount: must be at most 1000"}}""")
 
-        val error = expectError<TableError.Rejected> { repository.createTable(TableSize(rows = 5000, columns = 2)) }
+        val error = expectError<TableError.Rejected> { repository.createTable(rowCount = 5000, columnCount = 2) }
 
         assertEquals("rowCount: must be at most 1000", error.message)
     }
@@ -108,7 +101,7 @@ class TableRepositoryImplTest {
     fun unreachableServer_isConnection() = runTest {
         server.close()
 
-        expectError<TableError.Connection> { repository.createTable(TableSize(rows = 1, columns = 1)) }
+        expectError<TableError.Connection> { repository.createTable(rowCount = 1, columnCount = 1) }
     }
 
     private fun enqueueJson(code: Int, body: String) {

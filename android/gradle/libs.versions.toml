@@ -10,7 +10,6 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 # 1.12+ is built with Kotlin 2.4 metadata; this project compiles with Kotlin 2.2.10
 kotlinxSerialization = "1.11.0"
-koin = "4.2.2"
 coroutines = "1.11.0"
 junit = "4.13.2"
 
@@ -34,9 +33,6 @@ okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-i
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
-koin-core = { group = "io.insert-koin", name = "koin-core", version.ref = "koin" }
-koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = "koin" }
-koin-androidx-compose = { group = "io.insert-koin", name = "koin-androidx-compose", version.ref = "koin" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

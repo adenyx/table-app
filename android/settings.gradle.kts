@@ -24,6 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "TableApp"
 include(":app")
-include(":ui")
 include(":domain")
 include(":data")

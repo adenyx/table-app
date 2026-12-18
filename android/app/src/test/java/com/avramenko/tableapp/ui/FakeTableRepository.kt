@@ -1,10 +1,8 @@
 package com.avramenko.tableapp.ui
 
-import com.avramenko.tableapp.domain.RowsPage
 import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
 import com.avramenko.tableapp.domain.TableRepository
-import com.avramenko.tableapp.domain.TableSize
 import kotlinx.coroutines.CompletableDeferred
 
 /** In-memory [TableRepository] for ViewModel tests. */
@@ -21,18 +19,15 @@ class FakeTableRepository : TableRepository {
     var createTableCalls: Int = 0
         private set
 
-    var lastCreatedSize: TableSize? = null
-        private set
-
-    override suspend fun createTable(size: TableSize): Table {
+    /** The returned [Table] echoes the requested size, so tests check what was sent through it. */
+    override suspend fun createTable(rowCount: Int, columnCount: Int): Table {
         createTableCalls++
-        lastCreatedSize = size
         createTableGate?.await()
         createTableError?.let { throw it }
-        return Table(id = tableId, size = size)
+        return Table(id = tableId, rowCount = rowCount, columnCount = columnCount)
     }
 
-    override suspend fun getRows(tableId: String, offset: Int): RowsPage =
+    override suspend fun getRows(tableId: String, offset: Int): List<List<String>> =
         TODO("Not used by the input screen")
 
     override suspend fun updateCell(tableId: String, row: Int, column: Int, value: String): Unit =

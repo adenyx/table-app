@@ -1,7 +1,6 @@
 package com.avramenko.tableapp.ui.input
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -36,20 +35,19 @@ import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.avramenko.tableapp.R
 import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
 import com.avramenko.tableapp.domain.TableLimits
-import com.avramenko.tableapp.ui.R
-import com.avramenko.tableapp.ui.theme.TableAppTheme
+import com.avramenko.tableapp.ui.TableAppTheme
 import com.avramenko.tableapp.ui.userMessage
-import org.koin.compose.viewmodel.koinViewModel
 import java.io.IOException
 
-/** Gets the [InputViewModel] and calls [onTableCreated] once per created table. */
+/** Collects the [viewModel] state and calls [onTableCreated] once per created table. */
 @Composable
 fun InputScreen(
+    viewModel: InputViewModel,
     onTableCreated: (Table) -> Unit,
-    viewModel: InputViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -114,11 +112,6 @@ fun InputScreen(
                             imeAction = ImeAction.Next,
                             modifier = Modifier.weight(1f),
                         )
-                        // Centred on the fields' outline: OutlinedTextField reserves 8dp above its 56dp outline
-                        // for the floating label, and the supporting text below must not move the sign.
-                        Box(modifier = Modifier.padding(top = 8.dp).height(56.dp), contentAlignment = Alignment.Center) {
-                            Text(text = "×", style = MaterialTheme.typography.headlineSmall)
-                        }
                         SizeField(
                             value = state.columnsText,
                             onValueChange = onColumnsChange,
@@ -204,25 +197,14 @@ private fun InputScreenEmptyPreview() {
     InputScreenPreview(InputUiState())
 }
 
-@Preview(name = "Field errors", device = Devices.TABLET)
+/** Both field errors and a server error at once. */
+@Preview(name = "Errors", device = Devices.TABLET)
 @Composable
-private fun InputScreenFieldErrorsPreview() {
-    InputScreenPreview(InputUiState(rowsText = "1001", columnsText = "7"))
-}
-
-@Preview(name = "Loading", device = Devices.TABLET)
-@Composable
-private fun InputScreenLoadingPreview() {
-    InputScreenPreview(InputUiState(rowsText = "10", columnsText = "3", isLoading = true))
-}
-
-@Preview(name = "Server error", device = Devices.TABLET)
-@Composable
-private fun InputScreenServerErrorPreview() {
+private fun InputScreenErrorsPreview() {
     InputScreenPreview(
         InputUiState(
-            rowsText = "10",
-            columnsText = "3",
+            rowsText = "1001",
+            columnsText = "7",
             error = TableError.Connection(IOException("Connection refused")),
         ),
     )

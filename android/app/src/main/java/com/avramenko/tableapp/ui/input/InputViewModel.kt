@@ -6,7 +6,6 @@ import com.avramenko.tableapp.domain.Table
 import com.avramenko.tableapp.domain.TableError
 import com.avramenko.tableapp.domain.TableLimits
 import com.avramenko.tableapp.domain.TableRepository
-import com.avramenko.tableapp.domain.TableSize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,12 +46,13 @@ class InputViewModel(private val repository: TableRepository) : ViewModel() {
     fun onSubmit() {
         val state = _uiState.value
         if (!state.canSubmit || state.isLoading) return
-        val size = TableSize(rows = state.rowsText.toInt(), columns = state.columnsText.toInt())
+        val rowCount = state.rowsText.toInt()
+        val columnCount = state.columnsText.toInt()
 
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
-                val table = repository.createTable(size)
+                val table = repository.createTable(rowCount, columnCount)
                 _uiState.update { it.copy(isLoading = false, createdTable = table) }
             } catch (e: TableError) {
                 _uiState.update { it.copy(isLoading = false, error = e) }

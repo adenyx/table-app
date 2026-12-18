@@ -31,7 +31,7 @@ internal data class CreateTableRequest(val rowCount: Int, val columnCount: Int)
 internal data class TableDto(val id: String, val rowCount: Int, val columnCount: Int)
 
 @Serializable
-internal data class RowsDto(val total: Int, val rows: List<List<String>>)
+internal data class RowsDto(val rows: List<List<String>>)
 
 /** Request and response body of `PATCH .../cells`. */
 @Serializable

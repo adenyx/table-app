@@ -1,17 +1,11 @@
 package com.avramenko.tableapp
 
 import android.app.Application
-import com.avramenko.tableapp.data.dataModule
-import com.avramenko.tableapp.ui.uiModule
-import org.koin.android.ext.koin.androidContext
-import org.koin.core.context.startKoin
+import com.avramenko.tableapp.data.createTableRepository
+import com.avramenko.tableapp.domain.TableRepository
 
 class TableApplication : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        startKoin {
-            androidContext(this@TableApplication)
-            modules(dataModule(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG), uiModule)
-        }
+    val repository: TableRepository by lazy {
+        createTableRepository(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG)
     }
 }

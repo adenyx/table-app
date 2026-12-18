@@ -7,8 +7,4 @@ object TableLimits {
     const val MAX_CELL_LENGTH = 4
 }
 
-data class TableSize(val rows: Int, val columns: Int)
-
-data class Table(val id: String, val size: TableSize)
-
-data class RowsPage(val total: Int, val rows: List<List<String>>)
+data class Table(val id: String, val rowCount: Int, val columnCount: Int)

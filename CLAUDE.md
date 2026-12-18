@@ -47,7 +47,7 @@ cd android
 ./gradlew assembleDebug
 ./gradlew installDebug
 ./gradlew test                                   # JVM unit tests of all modules
-./gradlew :ui:testDebugUnitTest --tests "com.avramenko.tableapp.ui.input.InputViewModelTest"   # single test class
+./gradlew :app:testDebugUnitTest --tests "com.avramenko.tableapp.ui.input.InputViewModelTest"   # single test class
 ./gradlew connectedAndroidTest                   # instrumented tests (needs device/emulator; none planned)
 ./gradlew lint
 ```
@@ -69,48 +69,60 @@ Dependencies are managed through the version catalog `android/gradle/libs.versio
 
 ## Android architecture
 
-The design the Android steps implement. Follow it and don't add what it doesn't list: no pass-through use cases, base classes, separate mapper classes, `Result` wrappers, Paging 3 or extra modules. If a step has to deviate, update this section in the same commit.
+The design the Android steps implement. Keep it small: no DI framework, pass-through use cases, base classes, separate mapper classes, `Result` wrappers, Paging 3, extra modules, or files beyond the list below (ask first if one seems needed). At most two `@Preview`s per screen. If a step has to deviate, update this section in the same commit.
 
 ### Modules
 
+Three modules, one per layer the task asks for (UI, Domain, Data):
+
 ```
-:app ──► :ui ──► :domain ◄── :data ◄── :app
+:app (UI) ──► :domain ◄── :data
+    └─────────────────────► :data   (only createTableRepository())
 ```
 
-| Module | Plugin | Depends on | Responsibility |
+| Module | Plugin | Depends on | Contains |
 | --- | --- | --- | --- |
-| `:app` | `com.android.application` | `:ui`, `:data` | Composition root: `TableApplication` starts Koin, `MainActivity`, manifest (INTERNET, tablet-only), debug-only cleartext, `BuildConfig.API_BASE_URL` |
-| `:ui` | `com.android.library` + Compose + serialization (type-safe routes) | `:domain` | Theme, navigation, screens, ViewModels, strings |
-| `:domain` | `org.jetbrains.kotlin.jvm` (no Android) | — | Models, `TableRepository` interface, `TableError`, `TableLimits` |
-| `:data` | `com.android.library` | `:domain` | Retrofit API + DTOs, `TableRepositoryImpl`, Koin `dataModule` |
+| `:app` | `com.android.application` + Compose + serialization (type-safe routes) | `:domain`, `:data` | The UI layer: `TableApplication`, `MainActivity`, navigation, screens, ViewModels, theme, strings, manifest |
+| `:domain` | `org.jetbrains.kotlin.jvm` (no Android) | — | `TableLimits`, `Table`, `TableRepository`, `TableError` |
+| `:data` | `com.android.library` | `:domain` | Retrofit API + DTOs, `TableRepositoryImpl`, `createTableRepository()` |
 
-Module dependencies are `implementation`, so `:ui` can't see `:data`; only `:app` knows both and wires them. Table data comes only from the server through `:data`; fake data exists only in tests and `@Preview`s.
+Everything in `:data` is `internal` except `createTableRepository()`, and Retrofit/OkHttp/serialization are its `implementation` dependencies, so `:app` can't reach the network or the DTOs: it only gets a `TableRepository`. Table data comes only from the server through `:data`; fake data exists only in tests and `@Preview`s.
+
+### Dependency injection
+
+Manual: there is one object to wire, so no framework.
+- `TableApplication`: `val repository: TableRepository by lazy { createTableRepository(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG) }`.
+- `MainActivity`: `enableEdgeToEdge(); setContent { TableAppRoot((application as TableApplication).repository) }`.
+- `TableAppRoot` creates each screen's ViewModel inside its destination with `viewModel { InputViewModel(repository) }` / `viewModel { TableViewModel(table, repository) }` (lifecycle-viewmodel-compose): scoped to the back-stack entry, plain constructor arguments, unit-testable on the JVM.
 
 ### Files
 
 ```
 app/src/main/java/com/avramenko/tableapp/
-  TableApplication.kt     startKoin { androidContext(this@TableApplication); modules(dataModule(BuildConfig.API_BASE_URL, logHttp = BuildConfig.DEBUG), uiModule) }
-  MainActivity.kt         enableEdgeToEdge(); setContent { TableAppRoot() }
-app/src/debug/            AndroidManifest.xml + res/xml/network_security_config.xml (cleartext HTTP, debug only)
+  TableApplication.kt        repository by lazy { createTableRepository(...) }
+  MainActivity.kt            setContent { TableAppRoot(repository) }
+  ui/
+    TableAppRoot.kt          theme + tablet guard + NavHost; routes InputRoute, TableRoute(tableId, rowCount, columnCount); creates ViewModels
+    Theme.kt                 TableAppTheme: dynamic colours on Android 12+, default Material 3 schemes otherwise; selected-cell colours
+    ErrorMessages.kt         TableError → user text (Rejected shows the server's message); shared by both screens
+    input/InputScreen.kt     route wrapper + stateless screen + previews
+    input/InputViewModel.kt  + InputUiState
+    table/TableScreen.kt     route wrapper + stateless screen: header, rows, cells, footer, edit and "table replaced" dialogs, previews
+    table/TableViewModel.kt  + TableUiState, CellPosition, CellEdit
+app/src/main/res/values/     strings.xml, themes.xml
+app/src/debug/               AndroidManifest.xml + res/xml/network_security_config.xml (cleartext HTTP, debug only)
+app/src/test/java/com/avramenko/tableapp/ui/
+  FakeTableRepository.kt, input/InputViewModelTest.kt, table/TableViewModelTest.kt
 domain/src/main/kotlin/com/avramenko/tableapp/domain/
-  Table.kt                TableLimits, TableSize, Table, RowsPage
-  TableError.kt
-  TableRepository.kt
+  Table.kt                   TableLimits, Table
+  TableRepository.kt         TableRepository, TableError
 data/src/main/java/com/avramenko/tableapp/data/
-  TableApi.kt             Retrofit interface + internal @Serializable DTOs (incl. the error body)
-  TableRepositoryImpl.kt  internal: API calls, DTO → domain, exceptions → TableError
-  DataModule.kt           fun dataModule(baseUrl: String, logHttp: Boolean): Module
-data/src/test/…           TableRepositoryImplTest (MockWebServer)
-ui/src/main/java/com/avramenko/tableapp/ui/
-  TableAppRoot.kt         theme + tablet guard + NavHost; routes InputRoute, TableRoute(tableId, rowCount, columnCount)
-  UiModule.kt             Koin: viewModelOf(::InputViewModel), viewModelOf(::TableViewModel)
-  ErrorMessages.kt        TableError → user text: a @StringRes per error, except Rejected, which shows the server's message
-  theme/                  Color.kt, Theme.kt, Type.kt (moved from :app)
-  input/                  InputScreen.kt, InputViewModel.kt (+ InputUiState)
-  table/                  TableScreen.kt, EditCellDialog.kt, TableViewModel.kt (+ TableUiState, CellPosition, CellEdit)
-ui/src/test/…             FakeTableRepository, InputViewModelTest, TableViewModelTest
+  TableApi.kt                Retrofit interface + internal @Serializable DTOs (incl. the error body)
+  TableRepositoryImpl.kt     public createTableRepository() (Json, OkHttp, Retrofit) + internal impl: DTO → domain, exceptions → TableError
+data/src/test/…              TableRepositoryImplTest (MockWebServer, through createTableRepository())
 ```
+
+No template leftovers: the theme is one file on default Material 3 schemes; no `colors.xml`, backup rules (`allowBackup="false"`, the app stores nothing) or empty keep-rules file. The launcher icon stays the template one.
 
 ### Domain contract
 
@@ -120,13 +132,11 @@ object TableLimits {                  // keep in sync with server/src/config.ts
     val COLUMNS = 1..6
     const val MAX_CELL_LENGTH = 4
 }
-data class TableSize(val rows: Int, val columns: Int)
-data class Table(val id: String, val size: TableSize)
-data class RowsPage(val total: Int, val rows: List<List<String>>)
+data class Table(val id: String, val rowCount: Int, val columnCount: Int)
 
 interface TableRepository {
-    suspend fun createTable(size: TableSize): Table
-    suspend fun getRows(tableId: String, offset: Int): RowsPage   // page size (100, the server max) is a :data detail
+    suspend fun createTable(rowCount: Int, columnCount: Int): Table
+    suspend fun getRows(tableId: String, offset: Int): List<List<String>>   // up to 100 rows (the server max), a :data detail
     suspend fun updateCell(tableId: String, row: Int, column: Int, value: String)
 }
 
@@ -138,32 +148,33 @@ sealed class TableError(message: String? = null, cause: Throwable? = null) : Exc
 }
 ```
 
-Repository methods throw only `TableError`, mapped in one place in `TableRepositoryImpl`. ViewModels catch `TableError` specifically (no `catch (e: Exception)` / `runCatching`, which would swallow coroutine cancellation). Retrofit `suspend` calls are main-safe: no `withContext` or dispatcher injection.
+Repository methods throw only `TableError`, mapped in one place in `TableRepositoryImpl`. ViewModels catch `TableError` specifically (no `catch (e: Exception)` / `runCatching`, which would swallow coroutine cancellation). Retrofit `suspend` calls are main-safe: no `withContext` or dispatcher injection. The row count is known from `Table`, so `getRows` returns only rows: loading stops when all `rowCount` rows are loaded or a page comes back empty.
 
 ### UI
 
-- Each screen: a ViewModel exposing one `StateFlow<…UiState>` (immutable data class); a stateless `…Screen(state, callbacks)` with `@Preview`s on a tablet device; a thin route composable that gets the ViewModel with `koinViewModel()` and collects with `collectAsStateWithLifecycle()`. State lives in ViewModels, so rotation and scrolling keep it.
-- Navigation Compose with type-safe `@Serializable` routes. `TableViewModel` receives its `Table` through Koin `parametersOf(...)` built from `TableRoute` (no `SavedStateHandle`), so it is unit-testable on the JVM.
-- **Input screen**: rows × columns fields side by side in a centred card (max ~560dp), digits only, inline errors from `TableLimits` (once a field is non-empty), button enabled only when both are valid. Submit → `createTable` (progress in the button, fields disabled) → navigate to `TableRoute` once (state-based: `createdTable` is set, then cleared by `onNavigated()`). Errors are shown under the button. Going back keeps the entered values.
+- Each screen: a ViewModel exposing one `StateFlow<…UiState>` (immutable data class); a stateless `…Screen(state, callbacks)` with at most two `@Preview`s on a tablet device; a route wrapper `…Screen(viewModel, navigation callbacks)` that collects with `collectAsStateWithLifecycle()`. State lives in ViewModels, so rotation and scrolling keep it.
+- Navigation Compose with type-safe `@Serializable` routes; `TableViewModel` gets a `Table` built from `TableRoute`.
+- **Input screen**: rows and columns fields side by side in a centred card (max ~560dp), top-aligned, no sign between them; digits only; inline errors from `TableLimits` (once a field is non-empty); button enabled only when both are valid. Submit → `createTable` (progress in the button, fields disabled) → navigate to `TableRoute` once (state-based: `createdTable` is set, then cleared by `onNavigated()`). Errors are shown under the button. Going back keeps the entered values.
 - **Table screen**: top bar (back, "Table R × C"), fixed header row (`#`, A…F) above a `LazyColumn` of rows: row number + `columnCount` cells with `weight(1f)`, fixed height, thin borders. The next page is appended when the last visible row is within ~20 of the loaded end. First page: full-screen loader, or error + Retry; later pages: footer loader or Retry.
-- **Cells**: `combinedClickable(onClick = toggle green, onDoubleClick = edit)`. Green = `Set<CellPosition>` in the ViewModel (client-only, never sent). Edit = `AlertDialog` with a field limited to `MAX_CELL_LENGTH`; Save → `updateCell` with progress and errors inside the dialog; the cell changes only after the server confirms.
+- **Cells**: `combinedClickable(onClick = toggle green, onDoubleClick = edit)`. Green = `Set<CellPosition>` in the ViewModel (client-only, never sent). Edit = `AlertDialog` (a private composable in `TableScreen.kt`) with a field limited to `MAX_CELL_LENGTH`; Save → `updateCell` with progress and errors inside the dialog; the cell changes only after the server confirms.
 - `TableError.NotFound` on the table screen (paging or saving) → dialog "This table was replaced by a newer one" → back to the input screen.
 - **Tablet-only**: `<supports-screens>` with small/normal = false and `requiresSmallestWidthDp="600"` (store filtering) + a runtime guard in `TableAppRoot` (`smallestScreenWidthDp < 600` → "designed for tablets" screen) for sideloaded installs. Both orientations: no orientation lock (targetSdk 37 ignores it on ≥600dp displays anyway); layouts adapt through weights and max widths.
-- UI strings in English, in `ui/src/main/res/values/strings.xml`.
+- UI strings in English, in `app/src/main/res/values/strings.xml`.
 
 ### Config, libraries, tests
 
 - Base URL: `api.baseUrl` in `android/local.properties` (git-ignored), default `http://10.0.2.2:3000/` (the emulator's alias for the host). Physical tablet: the Mac's LAN IP (the server binds to `0.0.0.0`), or USB + `adb reverse tcp:3000 tcp:3000` with `http://localhost:3000/`. Exposed as `BuildConfig.API_BASE_URL` of `:app`.
 - Cleartext HTTP is allowed only in debug builds (network security config in `app/src/debug`).
-- Libraries, all through `libs.versions.toml`, latest stable that works with AGP 9.5 / Kotlin 2.2.10: Retrofit + kotlinx-serialization converter, OkHttp (+ logging interceptor, debug only), kotlinx.serialization, Koin (core / android / androidx-compose), Navigation Compose, lifecycle viewmodel-compose / runtime-compose. Tests: JUnit 4, kotlinx-coroutines-test, OkHttp MockWebServer.
+- Libraries, all through `libs.versions.toml`: Retrofit + kotlinx-serialization converter, OkHttp (+ logging interceptor, debug only), kotlinx.serialization, Navigation Compose, lifecycle viewmodel-compose / runtime-compose. Tests: JUnit 4, kotlinx-coroutines-test, OkHttp MockWebServer. Add a library only when there is no simple way without it.
 - AGP 9 has built-in Kotlin: Android modules don't apply `org.jetbrains.kotlin.android`. JVM target 11 in every module.
 - Tests are JVM-only (`./gradlew test`): `TableRepositoryImpl` against MockWebServer; ViewModels against `FakeTableRepository` with `Dispatchers.setMain`.
 
 ### Build steps (one commit each)
 
-1. `chore(android): split into ui and domain modules, tablet-only setup`: `:ui` (theme, `TableAppRoot` with tablet guard and a placeholder), `:domain` (contract), manifest, debug cleartext.
-2. `feat(android): data layer for the tables API`: `:data`, Koin, base URL config, repository tests.
-3. `feat(android): input screen with size validation and table creation`: navigation, input screen + ViewModel + tests; temporary `TableRoute` placeholder.
+1. `chore(android): split into ui and domain modules, tablet-only setup` (done)
+2. `feat(android): data layer for the tables API` (done)
+3. `feat(android): input screen with size validation and table creation` (done; temporary `TableRoute` placeholder)
+3.1. `refactor(android): merge ui into app, drop Koin, trim template code`: brings steps 1–3 in line with this section.
 4. `feat(android): table screen with paged rows and cell selection`: table screen + ViewModel + tests, `NotFound` dialog.
 5. `feat(android): edit cells and save them to the server`: edit dialog, save flow, tests.
 6. `docs: add project README`: root README (how to run, architecture, decisions).

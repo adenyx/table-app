@@ -21,7 +21,6 @@ android {
 
 dependencies {
     implementation(project(":domain"))
-    implementation(libs.koin.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
