@@ -1,0 +1,4 @@
+<resources>
+    <string name="tablet_only_message">This app is designed for tablets</string>
+    <string name="placeholder_message">Table app</string>
+</resources>
